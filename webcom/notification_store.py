@@ -67,34 +67,62 @@ def _connect() -> sqlite3.Connection:
     ) from last_err
 
 
+def _warn_once(exc: Exception) -> None:
+    global _unavailable_warned
+    if _unavailable_warned:
+        return
+    _unavailable_warned = True
+    _log.warning(
+        "Notification history unavailable at %s (ensure /data is writable by the webcom user; init-data will chown it): %s",
+        DB_PATH,
+        exc,
+    )
+
+
 def init() -> None:
     """Create tables/indexes if missing. Safe to call repeatedly."""
     global _schema_ready
-    with _lock:
-        if _schema_ready:
-            return
-        conn = _connect()
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS notifications (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                received_at REAL NOT NULL,
-                server      TEXT NOT NULL,
-                kind        TEXT NOT NULL,
-                direction   TEXT NOT NULL DEFAULT 'in',
-                peer        TEXT NOT NULL DEFAULT '',
-                text        TEXT NOT NULL DEFAULT '',
-                extra       TEXT NOT NULL DEFAULT '{}',
-                seen        INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE INDEX IF NOT EXISTS idx_notif_ts     ON notifications(received_at);
-            CREATE INDEX IF NOT EXISTS idx_notif_server ON notifications(server, received_at);
-            CREATE INDEX IF NOT EXISTS idx_notif_kind   ON notifications(kind, received_at);
-            CREATE INDEX IF NOT EXISTS idx_notif_seen   ON notifications(seen, received_at);
-            """
-        )
-        conn.commit()
-        _schema_ready = True
+    try:
+        with _lock:
+            if _schema_ready:
+                return
+            conn = _connect()
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    received_at REAL NOT NULL,
+                    server      TEXT NOT NULL,
+                    kind        TEXT NOT NULL,
+                    direction   TEXT NOT NULL DEFAULT 'in',
+                    peer        TEXT NOT NULL DEFAULT '',
+                    text        TEXT NOT NULL DEFAULT '',
+                    extra       TEXT NOT NULL DEFAULT '{}',
+                    seen        INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE INDEX IF NOT EXISTS idx_notif_ts     ON notifications(received_at);
+                CREATE INDEX IF NOT EXISTS idx_notif_server ON notifications(server, received_at);
+                CREATE INDEX IF NOT EXISTS idx_notif_kind   ON notifications(kind, received_at);
+                CREATE INDEX IF NOT EXISTS idx_notif_seen   ON notifications(seen, received_at);
+                """
+            )
+            conn.commit()
+            _schema_ready = True
+    except Exception as exc:
+        _schema_ready = False
+        _warn_once(exc)
+        return
+
+
+def _ensure_ready() -> bool:
+    global _schema_ready
+    if _schema_ready:
+        return True
+    try:
+        init()
+    except Exception:
+        return False
+    return _schema_ready
 
 
 def _ensure_ready() -> bool:
@@ -189,6 +217,13 @@ def query(server: str | None = None, kind: str | None = None,
             rows = conn.execute(sql, params).fetchall()
             return [_row_to_dict(dict(r)) for r in rows]
     except Exception as exc:
+        _warn_once(exc)
+        return []
+        with _lock:
+            conn = _connect()
+            rows = conn.execute(sql, params).fetchall()
+            return [_row_to_dict(dict(r)) for r in rows]
+    except Exception as exc:
         import logging
         logging.getLogger("webcom").warning("notification query failed: %s", exc)
         return []
@@ -203,6 +238,13 @@ def unread_count(server: str | None = None) -> int:
     try:
         if not _ensure_ready():
             return 0
+        with _lock:
+            conn = _connect()
+            row = conn.execute(sql, params).fetchone()
+            return int(row["c"]) if row else 0
+    except Exception as exc:
+        _warn_once(exc)
+        return 0
         with _lock:
             conn = _connect()
             return int(conn.execute(sql, params).fetchone()["c"])
