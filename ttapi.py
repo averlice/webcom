@@ -467,7 +467,8 @@ class TeamtalkServer:
         self.shortname = shortname
         self.autoLogin = 0
         # This platform includes Windows info, WSL, Cygwin, etc.
-        parms["clientname"] = f"PowerCom ({platform_string()})"
+        clientname = getattr(conf, "clientname", None) or "PowerCom"
+        parms["clientname"] = f"{clientname} ({platform_string()})"
         parms["version"] = conf.version
         parms.setdefault("udpport", self.tcpport)
         # Teamtalk 4.3 clients pop up an error like this if there is

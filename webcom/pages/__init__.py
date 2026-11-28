@@ -328,6 +328,7 @@ function addServer() {
     '<div class="field"><label for="chan_' + idx + '">Auto-join Channel Path</label>' +
     '<input id="chan_' + idx + '" name="channel" value="/text/"></div>' +
     '<div class="field"><label><input type="checkbox" name="connectOnStart" checked> Connect on startup</label></div>' +
+    '<div class="field"><label><input type="checkbox" name="autoReconnect" checked> Auto-reconnect after drop or kick</label></div>' +
     '<div class="field"><label><input type="checkbox" name="encrypted"> Encrypted connection (TLS)</label></div>';
   document.getElementById('servers_container').appendChild(d);
 }
@@ -355,8 +356,8 @@ function collect(e) {
       nickname: s.querySelector('[name=nickname]').value.trim() || 'WebCom',
       channel: s.querySelector('[name=channel]').value.trim() || '/text/',
       connectOnStart: s.querySelector('[name=connectOnStart]').checked,
-      encrypted: s.querySelector('[name=encrypted]').checked,
-      autoLogin: 1
+      autoReconnect: s.querySelector('[name=autoReconnect]').checked,
+      encrypted: s.querySelector('[name=encrypted]').checked
     });
   }
   var f = document.getElementById('wizard');
@@ -660,7 +661,7 @@ def servers_html(servers: list[dict], servers_status: list[dict] | None = None) 
     <label><input id="f_connect_on_start" name="connectOnStart" type="checkbox" value="1" checked> Connect on startup</label>
   </div>
   <div class="form-group">
-    <label><input id="f_auto_reconnect" name="autoReconnect" type="checkbox" value="1"> Auto-reconnect after a connection drop</label>
+    <label><input id="f_auto_reconnect" name="autoReconnect" type="checkbox" value="1"> Auto-reconnect after a drop or kick</label>
   </div>
   <div class="form-group">
     <label><input id="f_encrypted" name="encrypted" type="checkbox" value="1"> Encrypted connection (TLS)</label>

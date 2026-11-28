@@ -10,6 +10,9 @@
 #     at runtime except for that mount.
 FROM python:3.13-slim
 
+ARG VERSION=dev
+ENV WEBCOM_VERSION=${VERSION}
+
 # Run as non-root from the start.
 RUN groupadd -r webcom && useradd -r -g webcom -m -d /home/webcom webcom
 

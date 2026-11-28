@@ -279,7 +279,10 @@ def generate_ttcom_conf() -> Path:
         if s.get("status"):
             lines.append(f"statusmsg={s.get('status')}")
         lines.append(f"encrypted={'1' if s.get('encrypted') else '0'}")
-        lines.append(f"autoLogin={s.get('autoLogin', 1)}")
+        auto_reconnect = s.get("autoReconnect", s.get("connectOnStart", True))
+        if isinstance(auto_reconnect, str):
+            auto_reconnect = auto_reconnect.strip().lower() in {"1", "true", "yes", "on"}
+        lines.append(f"autoLogin={2 if auto_reconnect else 1}")
         # TTCom uses an exact channel-path comparison after login.  Normalize
         # the dashboard-friendly /text form to its canonical /text/ form so
         # it can match the channel list received from the server.

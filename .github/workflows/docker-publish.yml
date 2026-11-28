@@ -47,3 +47,5 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: true
+          build-args: |
+            VERSION=${{ github.event_name == 'workflow_run' && format('dev-{0}', github.event.workflow_run.head_sha) || github.ref_name }}

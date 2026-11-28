@@ -448,6 +448,8 @@ class TTComBridge:
             import conf
             conf.conf.name = "WebCom"
             conf.conf.version = "2519"
+            version = os.environ.get("WEBCOM_VERSION", "dev").removeprefix("v")
+            conf.conf.clientname = f"WebCom {version}"
 
             # Capture real server notifications: every event that PowerCom
             # processes (logins, logouts, PMs, channel/broadcast msgs, kicks,
@@ -550,6 +552,20 @@ class TTComBridge:
 
             def _feature_event_init(self, server, event, runCommand):
                 _orig_event_init(self, server, event, runCommand)
+                if getattr(event, "event", "") == "kicked" and "chanid" not in event.parms:
+                    sn = getattr(server, "shortname", "")
+                    if sn and sn not in bridge._suppressed:
+                        for cfg in config_store.list_servers():
+                            if str(cfg.get("shortname", "")) != sn:
+                                continue
+                            auto = cfg.get("autoReconnect", cfg.get("connectOnStart", True))
+                            if isinstance(auto, str):
+                                auto = auto.strip().lower() in {"1", "true", "yes", "on"}
+                            if auto:
+                                server.manualCM = False
+                                bridge.logs.add("INFO", f"kick: {sn} will auto-reconnect", "webcom")
+                                bridge.events.publish({"type": "system", "text": f"Kicked from {sn}; reconnecting..."})
+                            break
                 # The original returns early (no prittyEvent) for command-caused,
                 # self-caused, and not-logged-in events; we skip those too.
                 text = getattr(self, "prittyEvent", None)
